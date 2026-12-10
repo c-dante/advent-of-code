@@ -49,3 +49,7 @@ pub fn flatten_list(input: List(Result(value, _))) -> List(value) {
     }
   })
 }
+
+pub fn not(check: fn(value) -> Bool) {
+  fn(it) { !check(it) }
+}

@@ -1,6 +1,8 @@
+import gleam/string
 import gleam/int
 import gleam/list
 import gleam/result
+import gleam/option.{Some, None}
 import gleam/dict
 
 pub type Cell(value) {
@@ -49,6 +51,24 @@ pub fn get(grid: Grid(value), row: Int, col: Int) {
   |> result.flatten
 }
 
+pub fn set(grid: Grid(value), row: Int, col: Int, content: value) {
+  dict.upsert(grid, row, fn(it) {
+    case it {
+      Some(line) -> dict.insert(line, col, content)
+      None -> panic as "Cannot extend a grid"
+    }
+  })
+}
+
+pub fn set_cell(grid: Grid(Cell(value)), cell: Cell(value)) {
+  dict.upsert(grid, cell.row, fn(it) {
+    case it {
+      Some(line) -> dict.insert(line, cell.col, cell)
+      None -> panic as "Cannot extend a grid"
+    }
+  })
+}
+
 pub fn row(grid: Grid(value), row: Int) {
   dict.get(grid, row)
   |> result.unwrap(dict.from_list([]))
@@ -78,4 +98,24 @@ pub fn make_grid(input: List(List(value))) -> Grid(Cell(value)) {
     #(row_idx, row_items)
   })
   |> dict.from_list
+}
+
+pub fn to_string(
+  grid: Grid(value),
+  render: fn(value) -> String
+) {
+  dict.map_values(grid, fn(_, row) {
+    dict.to_list(row)
+    |> list.sort(fn(a, b) {
+      int.compare(a.0, b.0)
+    })
+    |> list.map(fn(it){ render(it.1) })
+    |> string.join("")
+  })
+    |> dict.to_list
+    |> list.sort(fn(a, b) {
+      int.compare(a.0, b.0)
+    })
+    |> list.map(fn(it) { it.1 })
+    |> string.join("\n")
 }
