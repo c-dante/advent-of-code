@@ -1,111 +1,11 @@
-import gleam/option
-import gleam/set
-import gleam/result
 import gleam/string
 import gleam/dict
-import gleam/int
 import gleam/list
 import util
-import gleamy/priority_queue as pq
+import graph.{Edge, Node}
 
-pub type Node(value) {
-  Node(id: String, value: value)
-}
-
-pub type Edge {
-  Edge(from: String, to: String)
-}
-
-fn reverse(edge: Edge) {
-  Edge(edge.to, edge.from)
-}
-
-type EdgeList = dict.Dict(String, List(String))
-
-pub type Graph(value) {
-  Graph(nodes: dict.Dict(String, Node(value)), edges: EdgeList)
-}
-
-pub fn new_graph() {
-  Graph(dict.new(), dict.new())
-}
-
-fn add_node(graph: Graph(Int), node: Node(Int)) {
-  let nodes = dict.insert(graph.nodes, node.id, node)
-
-  Graph(..graph, nodes: nodes)
-}
-
-fn add_edge(graph: Graph(_), edge: Edge) {
-  let edges = dict.upsert(graph.edges, edge.from, fn(acc) {
-    assert dict.has_key(graph.nodes, edge.from) && dict.has_key(graph.nodes, edge.to) as {
-      "Edge uses unknown node: " <> string.inspect(edge)
-    }
-
-    case edge.to == edge.from, acc {
-      True, option.None -> []
-      True, option.Some(existing) -> existing
-
-      False, option.None -> [edge.to]
-      False, option.Some(existing) -> [edge.to, ..existing] |> list.unique
-    }
-  })
-
-  Graph(..graph, edges: edges)
-}
-
-fn get_neighbors(graph: Graph(value), node: String) {
-  dict.get(graph.edges, node) |> result.unwrap([])
-}
-
-type Distance(value) {
-  Distance(
-    graph: Graph(value)
-    , source: String
-    , distance: dict.Dict(String, Int)
-    , queue: pq.Queue(Node(Int))
-  )
-}
-
-fn walk(distance: Distance(Int)) {
-  case pq.pop(distance.queue) {
-    Ok(#(focus_node, new_queue)) -> {
-      case dict.has_key(distance.distance, focus_node.id) {
-        // We've seen this node already, so this is further
-        True -> walk(Distance(..distance, queue: new_queue))
-
-        // Update distance + collect the next steps out
-        False -> {
-          let new_queue_with_next = get_neighbors(distance.graph, focus_node.id)
-            |> list.fold(new_queue, fn(acc, it) {
-              pq.push(acc, Node(it, focus_node.value + 1))
-            })
-
-          let new_distance = dict.upsert(distance.distance, focus_node.id, fn(a) {
-            case a {
-              option.None -> focus_node.value
-              option.Some(other) -> other
-            }
-          })
-
-          walk(Distance(..distance, distance: new_distance, queue: new_queue_with_next))
-        }
-      }
-    }
-
-    // Queue empty!
-    _ -> distance
-  }
-}
-
-fn dist_map(graph: Graph(Int), source: String) -> Distance(Int) {
-  let queue = get_neighbors(graph, source)
-    |> list.map(Node(_, 1))
-    |> pq.from_list(_, fn(a, b) {
-      int.compare(a.value, b.value)
-    })
-
-  walk(Distance(graph, source, dict.from_list([#(source, 0)]), queue))
+fn edge_weight(graph: graph.Graph(_), source: String, target: String) {
+  1
 }
 
 pub fn impl(input: String) {
@@ -117,7 +17,7 @@ pub fn impl(input: String) {
         parts
           |> string.split(",")
           |> list.map(Edge(node, _))
-          |> list.flat_map(fn(it) { [it, reverse(it)] } )
+          |> list.flat_map(fn(it) { [it, graph.reverse(it)] } )
       }
 
       _ -> panic as { "Invalid line " <> line }
@@ -128,14 +28,14 @@ pub fn impl(input: String) {
     |> list.flat_map(fn(edge) {
       [Node(edge.from, 1), Node(edge.to, 1)]
     })
-    |> list.fold(new_graph(), add_node)
-    |> list.fold(edges, _, add_edge)
+    |> list.fold(graph.new_graph(), graph.add_node)
+    |> list.fold(edges, _, graph.add_edge)
 
   // Get the corners
   let distances = dict.filter(graph.edges, fn(_, edges) { list.length(edges) == 2 })
     |> dict.keys
     // Dijkstra them
-    |> list.map(dist_map(graph, _))
+    |> list.map(graph.dist_map(graph, edge_weight, _))
     // |> echo
     // Flatten out all edges
     |> list.flat_map(fn(dist) {
