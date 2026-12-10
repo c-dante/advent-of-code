@@ -12,7 +12,23 @@ import gleam/regexp
 type Action {
   Location(pt: point.Point)
   Translation(pt: point.Point, subject: String)
+  // X = pt + Y
+  // X = pt + Z
+  // Y = Z
+  //
+  // X = pt + A
+  // Y = pt + A
+  // X = Y
   Between(source: String, target: String)
+  // Extended Infer?
+  // X = A to B
+  // X = B to A
+  // A = B
+  //
+  // X = A to B
+  // Y = A to B
+  // X = Y
+  Alias(target: String)
 }
 
 type Instruction {
@@ -93,6 +109,11 @@ fn resolve(instructions: InstructionMap, target: String) {
           let assert Ok(#(from_pt, updates)) = resolve(instructions, from)
           let assert Ok(#(to_pt, updates)) = resolve(updates, to)
           let out = Point({from_pt.x + to_pt.x} / 2, {from_pt.y + to_pt.y} / 2)
+          #(out, dict.insert(updates, target, Location(out)))
+        }
+
+        Alias(target) -> {
+          let assert Ok(#(out, updates)) = resolve(instructions, target)
           #(out, dict.insert(updates, target, Location(out)))
         }
       }
