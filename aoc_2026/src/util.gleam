@@ -39,3 +39,13 @@ pub fn count_sort(
       ordering(a_val, b_val)
     })
 }
+
+pub fn flatten_list(input: List(Result(value, _))) -> List(value) {
+  input
+  |> list.flat_map(fn(x) {
+    case x {
+      Ok(v) -> [v]
+      _ -> []
+    }
+  })
+}
