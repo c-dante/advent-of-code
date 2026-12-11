@@ -9,6 +9,11 @@ pub type Cell(value) {
   Cell(row: Int, col: Int, value: value )
 }
 
+pub fn cell_to_id(cell: Cell(_)) {
+  "r=" <> int.to_string(cell.row) <> "," <>
+  "c=" <> int.to_string(cell.col)
+}
+
 pub type GridLine(value) = dict.Dict(Int, value)
 
 pub type Grid(value) = dict.Dict(Int, GridLine(value))
@@ -43,6 +48,22 @@ pub fn max_col(grid: Grid(value)) {
   |> list.map(fn (a) { a.0 })
   |> list.max(int.compare)
   |> result.unwrap(0)
+}
+
+pub fn get_up(grid: Grid(value), cell: Cell(_)) {
+  get(grid, cell.row - 1, cell.col)
+}
+
+pub fn get_down(grid: Grid(value), cell: Cell(_)) {
+  get(grid, cell.row + 1, cell.col)
+}
+
+pub fn get_right(grid: Grid(value), cell: Cell(_)) {
+  get(grid, cell.row, cell.col + 1)
+}
+
+pub fn get_left(grid: Grid(value), cell: Cell(_)) {
+  get(grid, cell.row, cell.col - 1)
 }
 
 pub fn get(grid: Grid(value), row: Int, col: Int) {

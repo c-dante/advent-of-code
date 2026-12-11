@@ -28,7 +28,7 @@ pub fn new_graph() {
   Graph(dict.new(), dict.new())
 }
 
-pub fn add_node(graph: Graph(Int), node: Node(Int)) {
+pub fn add_node(graph: Graph(value), node: Node(value)) {
   let nodes = dict.insert(graph.nodes, node.id, node)
 
   Graph(..graph, nodes: nodes)
@@ -69,7 +69,7 @@ pub type Distance(value) {
   )
 }
 
-pub fn walk(
+fn walk(
   distance: Distance(value)
 ) {
   case pq.pop(distance.queue) {
