@@ -1,3 +1,4 @@
+import util
 import gleam/int
 import gleam/result
 import gleam/option.{Some, None}
@@ -54,6 +55,12 @@ pub fn add_edge(graph: Graph(_), edge: Edge) {
 
 pub fn get_neighbors(graph: Graph(value), node: String) {
   dict.get(graph.edges, node) |> result.unwrap([])
+}
+
+pub fn get_neighbor_nodes(graph: Graph(value), node: String) {
+  get_neighbors(graph, node)
+    |> list.map(dict.get(graph.nodes, _))
+    |> util.flatten_list
 }
 
 /// (graph, target, source)

@@ -1,3 +1,5 @@
+import gleam/order
+import gleam/float
 import gleam/io
 import gleam/option
 import gleam/set
@@ -9,6 +11,7 @@ import gleam/list
 import util
 import grid
 import graph
+import gleamy/priority_queue as pq
 
 // paths (.), crystals (#), robots (@), and shelters (S).
 // maps have multiple regions, split by blank lines
@@ -132,15 +135,98 @@ fn map_to_world(map: Map) {
   World(map, nav, robots: robots, shelters: shelters)
 }
 
+// 2 parts to the problem
+// 1: connectivity. It's not guaranteed each shelter is connected to each robot
+// 2: shortest path
+// let's do it by a vague A* from each shelter to each robot, marking if there's no path
+type NavState {
+  NavState(
+    world: World
+    , path: List(graph.Node(Tile))
+    , visited: set.Set(String)
+    , source: graph.Node(Tile)
+    , target: graph.Node(Tile)
+    , found: Bool
+    , distance_fn: fn(graph.Node(Tile), graph.Node(Tile)) -> order.Order
+  )
+}
+
+fn node_distance(from: graph.Node(Tile), to: graph.Node(Tile)) {
+  let dx = int.to_float(to.value.row - from.value.row)
+  let dy = int.to_float(to.value.col - from.value.col)
+  float.square_root({ dx *. dx } +. { dy *. dy })
+}
+
+fn visit(state: NavState, node: graph.Node(Tile)) {
+  let new_visited = set.insert(state.visited, node.id)
+  let new_path = [node, ..state.path]
+
+  case node == state.target {
+    // Done!
+    True -> Ok(NavState(..state, path: new_path, visited: new_visited, found: True))
+
+    // Deeper
+    False -> {
+      let sorted_neighbors = graph.get_neighbor_nodes(state.world.nav, node.id)
+        |> list.filter(fn(it){ !set.contains(state.visited, it.id) })
+        |> list.sort(state.distance_fn)
+
+      let next_state = NavState(..state, path: new_path, visited: new_visited)
+      sorted_neighbors
+        |> list.find_map(fn(it) {
+          visit(next_state, it)
+        })
+    }
+  }
+}
+
+fn find_path(world: World, source: String, target: String) {
+  let assert Ok(start) = dict.get(world.nav.nodes, source)
+  let assert Ok(end) = dict.get(world.nav.nodes, target)
+  let distance_fn = fn(a: graph.Node(Tile), b: graph.Node(Tile)) {
+    let a = node_distance(end, a) |> result.unwrap(0.0)
+    let b = node_distance(end, b) |> result.unwrap(0.0)
+    float.compare(a, b)
+  }
+
+  let nav = NavState(world, [], set.new(), start, end, False, distance_fn)
+  visit(nav, start)
+}
+
+
 pub fn impl(input: String) {
-  let map = input
+  input
     |> string.split("\n\n")
     // |> list.map(fn(x) { io.println("Map!\n" <> x) })
     |> list.map(parse_map)
-    |> list.map(print_map(_, "Parsed: "))
-    |> list.take(1) // For now
+    // |> list.map(print_map(_, "Parsed: "))
+    // |> list.take(1) // For now
     |> list.map(map_to_world)
-    |> list.map(print_world(_, "World: "))
+    // |> list.map(print_world(_, "World: "))
+    |> list.map(fn(it){
+      print_world(it, "World: ")
+      it.shelters
+        |> list.flat_map(fn(shelter) {
+          list.map(it.robots, fn(robot) {
+            find_path(it, cell_to_node(shelter).id, cell_to_node(robot).id)
+              |> result.map(fn(it){
+                // io.println("Shelter: " <> string.inspect(shelter)
+                // <> "\nRobot: " <> string.inspect(robot)
+                // <> "\nPath: " <> string.inspect(it.path))
+
+                it.path
+              })
+          })
+        })
+        |> util.flatten_list
+        |> list.map(fn(it) { list.length(it) - 1}) // escl start
+        |> echo
+        |> int.sum
+        |> echo
+    })
+    |> echo
+    |> list.reduce(int.multiply)
+    |> echo
     // |> list.map(string.split(_, on: ""))
     // |> grid.make_grid
     // |> grid.map_cells(content_from_str)
@@ -153,8 +239,8 @@ pub fn main() {
   echo "Sample 0: 28 * 36 * 48 = 48384"
   echo lvl_1(util.load("input/10_sample.txt"))
 
-  // echo "Main"
-  // echo lvl_1(util.load("input/10.txt"))
+  echo "Main"
+  echo lvl_1(util.load("input/10.txt"))
 }
 
 fn lvl_1(input: String) {
