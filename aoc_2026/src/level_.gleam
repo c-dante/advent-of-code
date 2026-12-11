@@ -1,5 +1,5 @@
 import gleam/io
-import gleam/option
+import gleam/option.{Some, None}
 import gleam/set
 import gleam/result
 import gleam/string
